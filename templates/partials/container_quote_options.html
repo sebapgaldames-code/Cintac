@@ -1,0 +1,34 @@
+{% load money %}
+{% if container_estimates %}
+	<p class="container-quote-basis">Tarifas calculadas según {{ container_estimate_basis }}.</p>
+	<div class="container-quotes{% if quote.completed %} container-quotes--selected{% endif %}" aria-label="Cotizaciones comparativas por tamaño de contenedor">
+		{% for item in container_estimates %}
+		{% if not quote.completed or item.size == selected_container_size %}
+			<article class="container-quote {% if item.size == recommended_container_size %}container-quote--recommended{% endif %}">
+				<h3>Opción contenedor {{ item.size }} pies {% if item.size == recommended_container_size %}<span class="recommendation-badge">Opción recomendada</span>{% endif %}</h3>
+				{% if not quote.completed %}
+					<label class="container-choice">
+						<input type="radio" name="container_size" value="{{ item.size }}" {% if item.size == selected_container_size %}checked{% endif %} {% if not item.is_available %}disabled{% endif %} required>
+						<span>Seleccionar contenedor de {{ item.size }} pies</span>
+					</label>
+				{% endif %}
+				<dl>
+					<div class="container-quote-row"><dt>Contenedores considerados</dt><dd>{{ item.container_count }}</dd></div>
+					<div class="container-quote-row"><dt>Capacidad estimada por contenedor</dt><dd>{{ item.capacity_tonnes }} t</dd></div>
+					{% if item.is_available %}
+						<div class="container-quote-row"><dt>Recargo por peso</dt><dd>{{ item.weight_surcharge|money:currency }} {{ currency }}</dd></div>
+					{% endif %}
+					<div class="container-quote-row">
+						<dt>Flete estimado total</dt>
+						<dd>{% if item.is_available %}{% if item.minimum != item.maximum %}{{ item.minimum|money:currency }} - {{ item.maximum|money:currency }}{% else %}{{ item.minimum|money:currency }}{% endif %} {{ currency }}{% else %}No disponible: excede la capacidad del tipo de contenedor{% endif %}</dd>
+					</div>
+					<div class="container-quote-row">
+						<dt>Total cotización (flete + carga)</dt>
+						<dd>{% if item.is_available %}{% if item.total_minimum != item.total_maximum %}{{ item.total_minimum|money:currency }} - {{ item.total_maximum|money:currency }}{% else %}{{ item.total_minimum|money:currency }}{% endif %} {{ currency }}{% else %}No disponible: excede la capacidad del tipo de contenedor{% endif %}</dd>
+					</div>
+				</dl>
+			</article>
+		{% endif %}
+		{% endfor %}
+	</div>
+{% endif %}

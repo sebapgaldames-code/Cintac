@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+{% load static money %}
+<html lang="es-CL">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="theme-color" content="#74102f">
+	<title>Cotiza tu envío | Cintac</title>
+	<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+	<link rel="stylesheet" href="{% static 'Css/cotizador.css' %}?v=5">
+	<script src="{% static 'Js/theme.js' %}?v=2"></script>
+</head>
+<body class="quote-page">
+	<header class="quote-header">
+		<a class="quote-brand" href="{% url 'cotizador' %}">
+			<img src="{% static 'images/LogoCintac.jpg' %}" alt="Cintac">
+			<span>Cotizador</span>
+		</a>
+		<nav class="header-actions" aria-label="Navegación principal">
+			<a href="{% url 'operacion' %}">Cambiar operación</a>
+			{% if can_view_tariffs %}<a href="{% url 'tarifas' %}">TarifasFijas</a>{% endif %}
+			{% if is_admin %}<a href="{% url 'access:admin_dashboard' %}">Administración</a>{% endif %}
+			<form method="post" action="{% url 'cerrar_sesion' %}">
+				{% csrf_token %}
+				<button class="quiet-button" type="submit">Cerrar sesión</button>
+			</form>
+		</nav>
+	</header>
+
+	<section class="quote-hero">
+		<p class="eyebrow">CINTAC LOGÍSTICA</p>
+		<h1>Cotiza tu envío</h1>
+		<p>Operación: {{ direction_label }} · Estimación de transporte en pocos pasos</p>
+	</section>
+
+	<main class="quote-main">
+		<div class="quote-toolbar">
+			{% include "partials/theme_toggle.html" %}
+		</div>
+		{% if not air_unavailable %}<nav class="stepper" aria-label="Progreso de cotización">
+			<div class="stepper-track"><span style="width: {{ progress }}%"></span></div>
+			<div class="step-node {% if step >= 1 %}is-active{% endif %}"><span>{% if step > 1 %}✓{% else %}1{% endif %}</span><small>Transporte</small></div>
+			<div class="step-node {% if step >= 2 %}is-active{% endif %}"><span>{% if step > 2 %}✓{% else %}2{% endif %}</span><small>Ruta</small></div>
+			<div class="step-node {% if step >= 3 %}is-active{% endif %}"><span>{% if step > 3 %}✓{% else %}3{% endif %}</span><small>Carga</small></div>
+			<div class="step-node {% if step >= 4 %}is-active{% endif %}"><span>4</span><small>Resumen</small></div>
+		</nav>{% endif %}
+
+		{% if estimate and not air_unavailable %}
+			<aside class="estimate-banner" aria-live="polite">
+				<span class="estimate-icon" aria-hidden="true">$</span>
+				<div class="estimate-copy" data-transport="{{ quote.transport }}" data-currency="{{ currency }}" data-exchange-rate="{{ usd_to_clp_rate_value }}" {% if container_tariff_20 %}data-price-20-min="{{ container_tariff_20.minimum }}" data-price-20-max="{{ container_tariff_20.maximum }}" data-price-40-min="{{ container_tariff_40.minimum }}" data-price-40-max="{{ container_tariff_40.maximum }}" data-container-capacity-20="{{ container_capacity_20_kg }}" data-container-capacity-40="{{ container_capacity_40_kg }}" data-extra-per-tonne-20="{{ container_extra_per_tonne_20 }}" data-extra-per-tonne-40="{{ container_extra_per_tonne_40 }}"{% endif %}>
+					<small>Estimación referencial</small>
+					{% if quote.transport == 'maritimo' and container_estimates %}
+						<small id="container-estimate-basis">Calculada según el peso transportado</small>
+						<div class="container-comparison" aria-label="Comparación de precios por tamaño de contenedor">
+							{% for item in container_estimates %}
+								<div class="container-price {% if item.size == recommended_container_size %}container-price--recommended{% endif %}" data-container-size="{{ item.size }}">
+									<small>Contenedor {{ item.size }} pies <span class="recommendation-badge" id="banner-recommended-{{ item.size }}"{% if item.size != recommended_container_size %} hidden{% endif %}>Opción recomendada</span></small>
+									<strong><span id="estimate-{{ item.size }}">{% if item.is_available %}{% if currency == 'CLP' %}${{ item.minimum }}{% else %}US${{ item.minimum }}{% endif %}{% if item.maximum != item.minimum %} - {% if currency == 'CLP' %}${{ item.maximum }}{% else %}US${{ item.maximum }}{% endif %}{% endif %} {{ currency }}{% else %}No disponible{% endif %}</span></strong>
+									<small class="container-note"><span id="banner-count-{{ item.size }}">{{ item.container_count }}</span><span id="banner-label-{{ item.size }}" data-capacity-tonnes="{{ item.capacity_tonnes }}"> contenedor{% if item.container_count != 1 %}es{% endif %} · capacidad {{ item.capacity_tonnes }} t</span></small>
+									<small class="container-note" id="banner-capacity-{{ item.size }}">{% if not item.is_available %}Excede la capacidad máxima{% endif %}</small>
+									<small>Total cotización (flete + carga)</small>
+									<strong><span id="total-estimate-{{ item.size }}">{% if item.is_available %}{% if currency == 'CLP' %}${{ item.total_minimum }}{% else %}US${{ item.total_minimum }}{% endif %}{% if item.total_maximum != item.total_minimum %} - {% if currency == 'CLP' %}${{ item.total_maximum }}{% else %}US${{ item.total_maximum }}{% endif %}{% endif %}{% else %}No disponible{% endif %}</span> {{ currency }}</strong>
+								</div>
+							{% endfor %}
+						</div>
+					{% else %}
+					<strong>
+						{% if estimate_is_range %}
+							<span id="estimate-minimum">{% if currency == 'CLP' %}${{ estimate.minimum }}{% else %}US${{ estimate.minimum }}{% endif %}</span> - <span id="estimate-maximum">{% if currency == 'CLP' %}${{ estimate.maximum }}{% else %}US${{ estimate.maximum }}{% endif %}</span> {{ currency }}
+						{% else %}
+							<span id="estimated-price">{% if currency == 'CLP' %}${{ estimate.minimum }}{% else %}US${{ estimate.minimum }}{% endif %} {{ currency }}</span>
+						{% endif %}
+					</strong>
+					{% endif %}
+					{% if total_estimate %}
+						<small>Total cotización (flete + carga)</small>
+						<strong><span id="total-estimate-minimum">{% if currency == 'CLP' %}${{ total_estimate.minimum }}{% else %}US${{ total_estimate.minimum }}{% endif %}</span> - <span id="total-estimate-maximum">{% if currency == 'CLP' %}${{ total_estimate.maximum }}{% else %}US${{ total_estimate.maximum }}{% endif %}</span> {{ currency }}</strong>
+					{% endif %}
+					{% if currency == 'CLP' %}<small class="exchange-note">Dólar observado al {{ usd_to_clp_rate_date }}: 1 USD = ${{ usd_to_clp_rate }} CLP · mindicador.cl</small>{% endif %}
+					{% if usd_to_clp_rate_stale %}<small class="exchange-note">No fue posible actualizar la tasa; se muestra la última lectura disponible.</small>{% endif %}
+				</div>
+				<form class="currency-switch" method="post" action="{% url 'cotizador' %}" aria-label="Moneda de la estimación">
+					{% csrf_token %}<input type="hidden" name="action" value="currency">
+					<button type="submit" name="currency" value="USD" aria-pressed="{% if currency == 'USD' %}true{% else %}false{% endif %}">USD</button>
+					<button type="submit" name="currency" value="CLP" aria-pressed="{% if currency == 'CLP' %}true{% else %}false{% endif %}">CLP</button>
+				</form>
+			</aside>
+		{% endif %}
+
+		{% if currency_error %}<div class="quote-errors" role="alert"><p>{{ currency_error }}</p></div>{% endif %}
+		{% if errors %}
+			<div class="quote-errors" role="alert">{% for error in errors %}<p>{{ error }}</p>{% endfor %}</div>
+		{% endif %}
+
+		{% if air_unavailable %}
+			<section class="quote-section" aria-labelledby="step-title">
+				<p class="step-kicker">COTIZACIÓN AÉREA</p>
+				<h2 id="step-title">La cotización aérea no está disponible por el momento</h2>
+				<p class="section-description">Por favor, vuelve a elegir el tipo de transporte para continuar.</p>
+				<form method="post" action="{% url 'cotizador' %}">
+					{% csrf_token %}
+					<button class="quote-secondary" type="submit" name="action" value="back">← Volver a elegir transporte</button>
+				</form>
+			</section>
+		{% elif quote.completed %}
+			<section class="quote-complete" aria-labelledby="complete-title">
+				<div class="printable-report">
+					<img class="report-logo" src="{% static 'images/LogoCintac.jpg' %}" alt="Cintac">
+					<p class="eyebrow">ESTIMACIÓN PREPARADA · INFORME DE COTIZACIÓN · {% now "d/m/Y H:i" %}</p>
+					<h2 id="complete-title">Cotización lista</h2>
+					<p>Estimación preparada con los datos ingresados:</p>
+					<dl class="quote-summary">
+						{% for field in summary_fields %}<div class="summary-row"><dt>{{ field.label }}</dt><dd>{{ field.value }}</dd></div>{% endfor %}
+						{% if not container_estimates and estimate %}
+							<div class="summary-row"><dt>Flete estimado</dt><dd>{% if estimate_is_range %}{{ estimate.minimum }} – {{ estimate.maximum }}{% else %}{{ estimate.minimum }}{% endif %} {{ currency }}</dd></div>
+							<div class="summary-row"><dt>Total cotización (flete + carga)</dt><dd>{% if estimate_is_range %}{{ total_estimate.minimum }} – {{ total_estimate.maximum }}{% else %}{{ total_estimate.minimum }}{% endif %} {{ currency }}</dd></div>
+						{% endif %}
+					</dl>
+					{% include "partials/container_quote_options.html" %}
+				</div>
+				<div class="quote-actions quote-actions-end">
+					<button class="quote-secondary print-quote" type="button">Generar informe</button>
+					<form method="post" action="{% url 'cotizador' %}">{% csrf_token %}<button class="quote-primary" type="submit" name="action" value="restart">Crear otra cotización</button></form>
+				</div>
+			</section>
+		{% elif step == 1 %}
+			<section class="quote-section" aria-labelledby="step-title">
+				<p class="step-kicker">PASO 1 DE 4</p>
+				<h2 id="step-title">Tipo de transporte</h2>
+				<p class="section-description">¿Cómo quieres enviar tu carga?</p>
+				<form method="post" action="{% url 'cotizador' %}">
+					{% csrf_token %}
+					<div class="transport-grid">
+						{% for transport in transports %}
+							<label class="transport-card">
+								<input type="radio" name="transport" value="{{ transport.id }}" {% if quote.transport == transport.id %}checked{% endif %} required>
+								<img class="transport-icon" src="{% static transport.image %}" alt="">
+								<strong>{{ transport.label }}</strong>
+								<small>{{ transport.starting_price }}</small>
+							</label>
+						{% endfor %}
+					</div>
+					<div class="quote-actions"><a class="quote-secondary" href="{% url 'operacion' %}">← Cambiar operación</a><button class="quote-primary" type="submit">Continuar <span aria-hidden="true">→</span></button></div>
+				</form>
+			</section>
+		{% elif step == 2 %}
+			<section class="quote-section" aria-labelledby="step-title">
+				<p class="step-kicker">PASO 2 DE 4</p>
+				<h2 id="step-title">Elige tu ruta</h2>
+				<p class="section-description">Selecciona origen y destino para consultar disponibilidad.</p>
+				<form method="post" action="{% url 'cotizador' %}">
+					{% csrf_token %}
+					<div class="route-fields">
+						<label class="route-field"><span>Origen</span><select name="origin" required><option value="">Selecciona origen...</option>{% for origin in origins %}<option value="{{ origin }}" {% if quote.origin == origin %}selected{% endif %}>{{ origin }}</option>{% endfor %}</select></label>
+						<span class="route-connector" aria-hidden="true"></span>
+						<label class="route-field"><span>Destino</span><select name="destination" required><option value="">Selecciona destino...</option>{% for destination in destinations %}<option value="{{ destination }}" {% if quote.destination == destination %}selected{% endif %}>{{ destination }}</option>{% endfor %}</select></label>
+					</div>
+					<label class="route-field delay-field" for="delay-days"><span>Días estimados de posibles retrasos</span><input id="delay-days" name="delay_days" type="number" min="0" step="1" value="{{ delay_days }}" required><small>Se sumarán al rango de tránsito de la ruta.</small></label>
+					<p class="route-hint">Las rutas y tarifas disponibles se actualizan desde el archivo maestro.</p>
+					<div class="quote-actions"><button class="quote-secondary" type="submit" name="action" value="back" formnovalidate>← Volver</button><button class="quote-primary" type="submit">Continuar <span aria-hidden="true">→</span></button></div>
+				</form>
+			</section>
+		{% elif step == 3 %}
+			<section class="quote-section" aria-labelledby="step-title">
+				<p class="step-kicker">PASO 3 DE 4</p>
+				<h2 id="step-title">Cuéntanos sobre tu carga</h2>
+				<figure class="cargo-illustration">
+					<img class="cargo-image" src="{% static 'images/carga-general.png' %}" alt="Ilustración de una caja que representa una carga general">
+					<figcaption>Carga general</figcaption>
+				</figure>
+				<form method="post" action="{% url 'cotizador' %}">
+					{% csrf_token %}
+					<div class="weight-field">
+						<div class="weight-heading"><label for="weight-range">Peso total</label>
+							<fieldset class="unit-toggle"><legend>Unidad</legend>
+								<label><input type="radio" name="weight_unit" value="kg" {% if weight_unit == 'kg' %}checked{% endif %}><span>kg</span></label>
+								<label><input type="radio" name="weight_unit" value="ton" {% if weight_unit == 'ton' %}checked{% endif %}><span>Tonelada</span></label>
+							</fieldset>
+						</div>
+						<div class="weight-controls"><input id="weight-range" type="range" min="{% if weight_unit == 'ton' %}0.001{% else %}1{% endif %}" max="{% if weight_unit == 'ton' %}{{ max_weight_ton }}{% else %}{{ max_weight_kg }}{% endif %}" step="{% if weight_unit == 'ton' %}0.001{% else %}1{% endif %}" value="{{ weight_display }}"><input id="weight-number" name="weight" type="number" min="{% if weight_unit == 'ton' %}0.001{% else %}1{% endif %}" max="{% if weight_unit == 'ton' %}{{ max_weight_ton }}{% else %}{{ max_weight_kg }}{% endif %}" step="{% if weight_unit == 'ton' %}0.001{% else %}1{% endif %}" value="{{ weight_display }}" required></div>
+					</div>
+					{% comment %}
+					{% if quote.transport == 'maritimo' %}<label class="route-field container-field" for="container-count"><span>Cantidad de contenedores <small>(Opcional)</small></span><input id="container-count" name="container_count" type="number" min="1" step="1" value="{{ container_count_display }}"><small>Si no la conoces, déjala vacía; estimaremos según el peso transportado.</small></label>{% endif %}
+					{% endcomment %}
+					<label class="route-field cargo-value-field" for="cargo-value">
+						<span>Valor de la carga <small>(Opcional, {{ currency }})</small></span>
+						<input id="cargo-value" name="cargo_value" type="number" min="0" max="999999999999.99" step="0.01" value="{{ cargo_value_display }}">
+						<small>Total cotización = valor del flete + valor de la carga.</small>
+					</label>
+					<label class="description-field" for="description">Descripción <span>Opcional</span><textarea id="description" name="description" maxlength="500" placeholder="Describe tu mercancía...">{{ quote.description }}</textarea></label>
+					<div class="quote-actions"><button class="quote-secondary" type="submit" name="action" value="back" formnovalidate>← Volver</button><button class="quote-primary" type="submit">Continuar <span aria-hidden="true">→</span></button></div>
+				</form>
+			</section>
+		{% else %}
+			<section class="quote-section" aria-labelledby="step-title">
+				<p class="step-kicker">PASO 4 DE 4</p>
+				<h2 id="step-title">Resumen de tu cotización</h2>
+				<p class="section-description">Revisa los datos que ingresaste antes de confirmar.</p>
+				<form method="post" action="{% url 'cotizador' %}">
+					{% csrf_token %}
+					<div class="printable-report">
+						<img class="report-logo" src="{% static 'images/LogoCintac.jpg' %}" alt="Cintac">
+						<p class="eyebrow">INFORME DE COTIZACIÓN · {% now "d/m/Y H:i" %}</p>
+						<dl class="quote-summary">
+							{% for field in summary_fields %}<div class="summary-row"><dt>{{ field.label }}</dt><dd>{{ field.value }}</dd></div>{% endfor %}
+							{% if not container_estimates and estimate %}
+								<div class="summary-row"><dt>Flete estimado</dt><dd>{% if estimate_is_range %}{{ estimate.minimum }} – {{ estimate.maximum }}{% else %}{{ estimate.minimum }}{% endif %} {{ currency }}</dd></div>
+								<div class="summary-row"><dt>Total cotización (flete + carga)</dt><dd>{% if estimate_is_range %}{{ total_estimate.minimum }} – {{ total_estimate.maximum }}{% else %}{{ total_estimate.minimum }}{% endif %} {{ currency }}</dd></div>
+							{% endif %}
+						</dl>
+						{% include "partials/container_quote_options.html" %}
+					</div>
+					<div class="quote-actions"><button class="quote-secondary" type="submit" name="action" value="back" formnovalidate>← Volver</button><button class="quote-secondary print-quote" type="button">Generar informe</button><button class="quote-primary" type="submit" name="action" value="complete">Confirmar cotización</button></div>
+				</form>
+			</section>
+		{% endif %}
+	</main>
+	<script>
+		const weightRange = document.querySelector("#weight-range");
+		const weightNumber = document.querySelector("#weight-number");
+		document.querySelectorAll(".print-quote").forEach((button) => {
+			button.addEventListener("click", () => window.print());
+		});
+		const weightUnitInputs = document.querySelectorAll('input[name="weight_unit"]');
+		if (weightRange && weightNumber && weightUnitInputs.length) {
+			let currentUnit = document.querySelector('input[name="weight_unit"]:checked').value;
+			const updateWeightUnit = (nextUnit) => {
+				if (nextUnit !== currentUnit && weightNumber.value) {
+					const factor = nextUnit === "ton" ? 0.001 : 1000;
+					weightNumber.value = Number(weightNumber.value * factor).toString();
+				}
+				const limits = nextUnit === "ton" ? ["0.001", "{{ max_weight_ton }}", "0.001"] : ["1", "{{ max_weight_kg }}", "1"];
+				for (const input of [weightRange, weightNumber]) {
+					input.min = limits[0];
+					input.max = limits[1];
+					input.step = limits[2];
+				}
+				weightRange.value = weightNumber.value;
+				currentUnit = nextUnit;
+			};
+			weightRange.addEventListener("input", () => { weightNumber.value = weightRange.value; });
+			weightNumber.addEventListener("input", () => { weightRange.value = weightNumber.value; });
+			weightUnitInputs.forEach((input) => input.addEventListener("change", () => updateWeightUnit(input.value)));
+		}
+		const estimateCopy = document.querySelector(".estimate-copy");
+		const estimateMinimum = document.querySelector("#estimate-minimum");
+		const estimateMaximum = document.querySelector("#estimate-maximum");
+		const estimatedPrice = document.querySelector("#estimated-price");
+		const estimate20 = document.querySelector("#estimate-20");
+		const estimate40 = document.querySelector("#estimate-40");
+		const totalEstimateMinimum = document.querySelector("#total-estimate-minimum");
+		const totalEstimateMaximum = document.querySelector("#total-estimate-maximum");
+		const totalEstimate20 = document.querySelector("#total-estimate-20");
+		const totalEstimate40 = document.querySelector("#total-estimate-40");
+		const cargoValueInput = document.querySelector("#cargo-value");
+		if (estimateCopy && weightNumber && weightUnitInputs.length) {
+			const updateEstimate = () => {
+				const unit = document.querySelector('input[name="weight_unit"]:checked').value;
+				const weight = Number(weightNumber.value) * (unit === "ton" ? 1000 : 1);
+				if (!Number.isFinite(weight) || weight <= 0) return;
+				const transport = estimateCopy.dataset.transport;
+				let minimum;
+				let maximum;
+				let estimate20Value;
+				let estimate40Value;
+				if (transport === "maritimo") {
+					const estimateContainer = (size) => {
+						const capacity = Number(estimateCopy.getAttribute(`data-container-capacity-${size}`));
+						const tariffMinimum = Number(estimateCopy.getAttribute(`data-price-${size}-min`));
+						const tariffMaximum = Number(estimateCopy.getAttribute(`data-price-${size}-max`));
+						const extraPerTonne = Number(estimateCopy.getAttribute(`data-extra-per-tonne-${size}`));
+						/*
+						const containerCountInput = document.querySelector("#container-count");
+						const countValue = containerCountInput ? Number(containerCountInput.value) : 0;
+						const declaredCount = Number.isSafeInteger(countValue) && countValue > 0 ? countValue : 0;
+						const containers = declaredCount || Math.ceil(weight / capacity);
+						*/
+						const containers = Math.ceil(weight / capacity);
+						const isAvailable = weight <= containers * capacity;
+						const weightSurcharge = (weight / 1000) * extraPerTonne;
+						return {
+							containers,
+							isAvailable,
+							minimum: containers * tariffMinimum + weightSurcharge,
+							maximum: containers * tariffMaximum + weightSurcharge,
+						};
+					};
+					estimate20Value = estimateContainer("20");
+					estimate40Value = estimateContainer("40");
+					const availableEstimate = estimate20Value.isAvailable ? estimate20Value : estimate40Value;
+					minimum = availableEstimate.minimum;
+					maximum = availableEstimate.maximum;
+				} else if (transport === "aereo") {
+					minimum = 148 + weight * 1.5;
+					maximum = 150 + weight * 2.52;
+				} else {
+					minimum = 40 + weight * 0.6;
+					maximum = 100 + weight;
+				}
+				const currency = estimateCopy.dataset.currency;
+				const conversion = currency === "CLP" ? Number(estimateCopy.dataset.exchangeRate) : 1;
+				const cargoValue = Number(cargoValueInput?.value || "0");
+				const cargoValueCurrent = Number.isFinite(cargoValue) && cargoValue >= 0 ? cargoValue : 0;
+				const roundCurrentAmount = (amount) => currency === "CLP"
+					? Math.floor(amount + 0.5)
+					: Math.round(amount * 100) / 100;
+				const formatCurrentAmount = (amount) => {
+					const rounded = roundCurrentAmount(amount);
+					return `${currency === "CLP" ? "$" : "US$"}${new Intl.NumberFormat("es-CL", {
+						minimumFractionDigits: Number.isInteger(rounded) ? 0 : 2,
+						maximumFractionDigits: currency === "CLP" ? 0 : 2,
+					}).format(rounded)}`;
+				};
+				const formatAmount = (amountUsd) => formatCurrentAmount(amountUsd * conversion);
+				const formatTotalAmount = (freightUsd) => formatCurrentAmount(
+					roundCurrentAmount(freightUsd * conversion) + cargoValueCurrent,
+				);
+				if (estimateMinimum && estimateMaximum) {
+					estimateMinimum.textContent = formatAmount(minimum);
+					estimateMaximum.textContent = formatAmount(maximum);
+					if (totalEstimateMinimum && totalEstimateMaximum) {
+						totalEstimateMinimum.textContent = formatTotalAmount(minimum);
+						totalEstimateMaximum.textContent = formatTotalAmount(maximum);
+					}
+				} else if (estimatedPrice) {
+					estimatedPrice.textContent = `${formatAmount(minimum)} ${currency}`;
+					if (totalEstimateMinimum) {
+						totalEstimateMinimum.textContent = formatTotalAmount(minimum);
+					}
+				}
+				if (estimate20 && estimate40 && estimate20Value && estimate40Value) {
+					const formatContainerPrice = (estimate) => {
+						if (!estimate.isAvailable) return "No disponible";
+						const minimumPrice = formatAmount(estimate.minimum);
+						const maximumPrice = formatAmount(estimate.maximum);
+						const total = minimumPrice === maximumPrice
+							? minimumPrice
+							: `${minimumPrice} - ${maximumPrice}`;
+						return `${total} ${currency}`;
+					};
+					estimate20.textContent = formatContainerPrice(estimate20Value);
+					estimate40.textContent = formatContainerPrice(estimate40Value);
+					for (const [estimate, totalElement] of [
+						[estimate20Value, totalEstimate20],
+						[estimate40Value, totalEstimate40],
+					]) {
+						if (totalElement) {
+							const minimumTotal = formatTotalAmount(estimate.minimum);
+							const maximumTotal = formatTotalAmount(estimate.maximum);
+							totalElement.textContent = minimumTotal === maximumTotal
+								? minimumTotal
+								: `${minimumTotal} - ${maximumTotal}`;
+						}
+					}
+					for (const [size, estimate] of [["20", estimate20Value], ["40", estimate40Value]]) {
+						const count = document.querySelector(`#banner-count-${size}`);
+						const label = document.querySelector(`#banner-label-${size}`);
+						const capacityNote = document.querySelector(`#banner-capacity-${size}`);
+						if (count && label) {
+							count.textContent = estimate.containers;
+							label.textContent = ` contenedor${estimate.containers === 1 ? "" : "es"} · capacidad ${label.dataset.capacityTonnes} t`;
+						}
+						if (capacityNote) {
+							capacityNote.textContent = estimate.isAvailable ? "" : "Excede la capacidad máxima";
+						}
+					}
+					const availableOptions = [["20", estimate20Value], ["40", estimate40Value]]
+						.filter(([, estimate]) => estimate.isAvailable)
+						.sort(([, left], [, right]) => {
+							const leftTotal = left.minimum * conversion + cargoValueCurrent;
+							const rightTotal = right.minimum * conversion + cargoValueCurrent;
+							return leftTotal - rightTotal || left.containers - right.containers || left.maximum - right.maximum;
+						});
+					const recommendedSize = availableOptions[0]?.[0];
+					for (const size of ["20", "40"]) {
+						const card = document.querySelector(`[data-container-size="${size}"]`);
+						const badge = document.querySelector(`#banner-recommended-${size}`);
+						const isRecommended = size === recommendedSize;
+						card?.classList.toggle("container-price--recommended", isRecommended);
+						if (badge) badge.hidden = !isRecommended;
+					}
+				}
+			};
+			weightRange?.addEventListener("input", updateEstimate);
+			weightNumber.addEventListener("input", updateEstimate);
+			cargoValueInput?.addEventListener("input", updateEstimate);
+			weightUnitInputs.forEach((input) => input.addEventListener("change", updateEstimate));
+			updateEstimate();
+		}
+	</script>
+</body>
+</html>

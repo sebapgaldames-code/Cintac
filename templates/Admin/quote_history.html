@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+{% load static money %}
+<html lang="es-CL">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Consultar Cotizaciones | Cintac</title>
+	<link rel="stylesheet" href="{% static 'Css/cotizador.css' %}?v=5">
+	<script src="{% static 'Js/theme.js' %}?v=2"></script>
+</head>
+<body>
+	<header class="app-header">
+		<a class="brand" href="{% url 'access:admin_dashboard' %}">
+			<img src="{% static 'images/LogoCintac.jpg' %}" alt="Cintac">
+			<span>Administración</span>
+		</a>
+		<nav class="header-actions" aria-label="Navegación principal">
+			<a href="{% url 'access:admin_dashboard' %}">Usuarios y permisos</a>
+			<a href="{% url 'cotizador' %}">Cotizador</a>
+			{% include "partials/theme_toggle.html" %}
+			<form method="post" action="{% url 'cerrar_sesion' %}">
+				{% csrf_token %}<button class="quiet-button" type="submit">Cerrar sesión</button>
+			</form>
+		</nav>
+	</header>
+
+	<main class="page-content">
+		<section class="page-heading">
+			<div>
+				<p class="eyebrow">HISTORIAL</p>
+				<h1>Consultar Cotizaciones</h1>
+				<p class="section-description">Revisa qué se realizó en cada cotización y cuándo fue confirmada.</p>
+			</div>
+			<p class="record-count">{{ quotes|length }} cotizaciones</p>
+		</section>
+
+		{% for quote in quotes %}
+			<article class="history-card">
+				<div class="history-card-heading">
+					<div>
+						<p class="eyebrow">COTIZACIÓN #{{ quote.pk }}</p>
+						<h2>{{ quote.get_direction_display }} · {{ quote.data.transport|title }}</h2>
+					</div>
+					<time datetime="{{ quote.created_at|date:'c' }}">{{ quote.created_at|date:'d/m/Y H:i' }}</time>
+				</div>
+				<dl class="quote-summary history-summary">
+					<div class="summary-row"><dt>Realizada por</dt><dd>{{ quote.created_by.get_username }}</dd></div>
+					<div class="summary-row"><dt>Ruta</dt><dd>{{ quote.data.origin }} → {{ quote.data.destination }}</dd></div>
+					<div class="summary-row"><dt>Peso en kg</dt><dd>{{ quote.weight_kg_display }} kg</dd></div>
+					<div class="summary-row"><dt>Peso en toneladas</dt><dd>{{ quote.weight_tonnes }} tn</dd></div>
+					<div class="summary-row"><dt>Tipo de carga</dt><dd>{{ quote.data.cargo_type|title }}</dd></div>
+					{% if quote.data.selected_container_size %}<div class="summary-row"><dt>Contenedor seleccionado</dt><dd>{{ quote.data.selected_container_size }} pies</dd></div>{% endif %}
+					{% if quote.data.selected_container_total_minimum %}<div class="summary-row"><dt>Valor total de la cotizaciÃ³n</dt><dd>{% if quote.data.selected_container_total_minimum != quote.data.selected_container_total_maximum %}{{ quote.data.selected_container_total_minimum }} - {{ quote.data.selected_container_total_maximum }}{% else %}{{ quote.data.selected_container_total_minimum }}{% endif %} {{ quote.data.currency }}</dd></div>{% endif %}
+					{% if quote.data.description %}<div class="summary-row"><dt>Descripción</dt><dd>{{ quote.data.description }}</dd></div>{% endif %}
+					<div class="summary-row"><dt>Valor total de la carga</dt><dd>{{ quote.cargo_value_total }} {{ quote.cargo_value_currency }}</dd></div>
+				</dl>
+			</article>
+		{% empty %}
+			<div class="empty-state">Aún no hay cotizaciones confirmadas.</div>
+		{% endfor %}
+	</main>
+</body>
+</html>
