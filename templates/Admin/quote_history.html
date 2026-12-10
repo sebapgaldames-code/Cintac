@@ -34,6 +34,26 @@
 			<p class="record-count">{{ quotes|length }} cotizaciones</p>
 		</section>
 
+		<form class="history-filters" method="get">
+			<label>Fecha de cotización<input type="date" name="date" value="{{ filters.date }}"></label>
+			<label>Contenedor<select name="container">
+				<option value="">Todos</option>
+				<option value="20" {% if filters.container == "20" %}selected{% endif %}>20 pies</option>
+				<option value="40" {% if filters.container == "40" %}selected{% endif %}>40 pies</option>
+			</select></label>
+			<label>Moneda<select name="currency">
+				<option value="">Todas</option>
+				<option value="USD" {% if filters.currency == "USD" %}selected{% endif %}>USD</option>
+				<option value="CLP" {% if filters.currency == "CLP" %}selected{% endif %}>CLP</option>
+			</select></label>
+			<label>Peso<select name="weight">
+				<option value="">Todos</option>
+				<option value="less" {% if filters.weight == "less" %}selected{% endif %}>Menos de 400.000 tn</option>
+				<option value="more" {% if filters.weight == "more" %}selected{% endif %}>Más de 400.000 tn</option>
+			</select></label>
+			<div class="history-filter-actions"><button class="small-button" type="submit">Filtrar</button><a class="quiet-button" href="{% url 'access:quote_history' %}">Limpiar</a></div>
+		</form>
+
 		{% for quote in quotes %}
 			<article class="history-card">
 				<div class="history-card-heading">

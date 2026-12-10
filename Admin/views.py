@@ -3,7 +3,10 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_http_methods
+from datetime import date
+from decimal import Decimal, InvalidOperation
 from .models import UserAccess
 from .permissions import is_admin_user
 from Cotizador.models import QuoteHistory
@@ -47,5 +50,38 @@ def quote_history(request):
 	if not is_admin_user(request.user):
 		raise PermissionDenied
 
-	quotes = QuoteHistory.objects.select_related("created_by").all()
-	return render(request, "Admin/quote_history.html", {"quotes": quotes})
+	filters = {
+		"date": request.GET.get("date", "").strip(),
+		"container": request.GET.get("container", ""),
+		"currency": request.GET.get("currency", ""),
+		"weight": request.GET.get("weight", ""),
+	}
+	selected_date = None
+	try:
+		selected_date = date.fromisoformat(filters["date"]) if filters["date"] else None
+	except ValueError:
+		filters["date"] = ""
+
+	quotes = []
+	weight_threshold_kg = Decimal("400000000")
+	for quote in QuoteHistory.objects.select_related("created_by").all():
+		data = quote.data or {}
+		quote_date = timezone.localtime(quote.created_at).date()
+		if selected_date and quote_date != selected_date:
+			continue
+		if filters["container"] and data.get("selected_container_size") != filters["container"]:
+			continue
+		quote_currency = data.get("currency") or data.get("cargo_value_currency") or "USD"
+		if filters["currency"] and quote_currency != filters["currency"]:
+			continue
+		try:
+			weight_kg = Decimal(str(data.get("weight", "0")))
+		except (InvalidOperation, TypeError, ValueError):
+			weight_kg = Decimal("0")
+		if filters["weight"] == "less" and not weight_kg < weight_threshold_kg:
+			continue
+		if filters["weight"] == "more" and not weight_kg > weight_threshold_kg:
+			continue
+		quotes.append(quote)
+
+	return render(request, "Admin/quote_history.html", {"quotes": quotes, "filters": filters})
